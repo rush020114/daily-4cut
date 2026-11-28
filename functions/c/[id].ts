@@ -48,12 +48,13 @@ export const onRequestGet: PagesFunction<Env, 'id'> = async (context) => {
   // (저장소의 이미지는 /api/images/ 로 시작한다. 그 밖의 정적 이미지는 SVG 일 수 있어 미리보기에 쓰지 않고 기본 이미지를 둔다)
   let image: { url: string; width: number; height: number } | undefined
   if (comic.imageUrl.startsWith('/api/images/')) {
-    const hasCard = await env.COMIC_BUCKET?.head(`comics/${comic.id}-og.jpg`).then(
-      (o) => o !== null,
-      () => false,
+    const card = await env.COMIC_BUCKET?.head(`comics/${comic.id}-og.jpg`).then(
+      (o) => o,
+      () => null,
     )
-    image = hasCard
-      ? { url: `${origin}/api/images/comics/${comic.id}-og.jpg`, width: OG_WIDTH, height: OG_HEIGHT }
+    // 카카오톡은 미리보기 썸네일을 이미지 주소별로 저장해 둔다. 카드를 다시 만들면 주소도 바뀌도록 파일 내용의 식별값(etag)을 붙인다.
+    image = card
+      ? { url: `${origin}/api/images/comics/${comic.id}-og.jpg?v=${card.etag.slice(0, 12)}`, width: OG_WIDTH, height: OG_HEIGHT }
       : { url: origin + comic.imageUrl, width: comic.width ?? OG_WIDTH, height: comic.height ?? OG_HEIGHT }
   }
 

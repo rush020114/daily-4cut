@@ -142,10 +142,9 @@ export default function AdminScreen() {
     })
   }
 
-  // 이미 공개된 만화 중 공유 미리보기 카드가 없는 것을 한꺼번에 만든다
-  const buildMissingCards = () =>
+  // 공개된 만화의 공유 미리보기 카드를 한꺼번에 만든다 (없는 것만, 또는 전부 다시)
+  const buildCards = (targets: Item[]) =>
     void run('cards', async () => {
-      const targets = (data?.queues.approved ?? []).filter(needsCard)
       let ok = 0
       let failed = 0
       for (const [i, item] of targets.entries()) {
@@ -154,6 +153,12 @@ export default function AdminScreen() {
         else failed++
       }
       return `공유 이미지를 ${ok}개 만들었어요.${failed ? ` ${failed}개는 만들지 못했어요. 다시 시도해 주세요.` : ''}`
+    })
+
+  const rebuildCard = (item: Item) =>
+    void run(item.id, async () => {
+      if ((await buildCard(item)) !== 'ok') throw new Error('공유 이미지를 만들지 못했어요. 다시 시도해 주세요.')
+      return '공유 이미지를 다시 만들었어요. "공유 이미지 보기"로 확인해 주세요.'
     })
 
   const recheck = (item: Item) =>
@@ -174,6 +179,7 @@ export default function AdminScreen() {
 
   const list = data?.queues[tab] ?? []
   const missingCards = data?.queues.approved.filter(needsCard).length ?? 0
+  const cardItems = data?.queues.approved.filter((c) => !c.imageUrl.startsWith('/samples/')) ?? []
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[560px] bg-surface px-margin py-space-lg">
@@ -230,10 +236,24 @@ export default function AdminScreen() {
               <button
                 type="button"
                 disabled={busyId !== null}
-                onClick={buildMissingCards}
+                onClick={() => buildCards(cardItems.filter(needsCard))}
                 className="shrink-0 rounded-lg bg-primary-container px-3 py-2 font-label-md text-label-md whitespace-nowrap text-on-surface disabled:opacity-40"
               >
                 일괄 만들기
+              </button>
+            </div>
+          )}
+          {cardItems.length > 0 && (
+            <div className="mt-space-sm flex justify-end">
+              <button
+                type="button"
+                disabled={busyId !== null}
+                onClick={() => {
+                  if (window.confirm(`공개 중인 만화 ${cardItems.length}개의 공유 이미지를 모두 다시 만들까요?`)) buildCards(cardItems)
+                }}
+                className="rounded-lg bg-surface-container-highest px-3 py-2 font-label-md text-label-md whitespace-nowrap text-on-surface disabled:opacity-40"
+              >
+                공유 이미지 전체 다시 만들기
               </button>
             </div>
           )}
@@ -320,6 +340,21 @@ export default function AdminScreen() {
                       <button type="button" disabled={busy} onClick={() => decide(item, 'reject', '공개 중인 만화를 내릴까요? (거절 상태가 돼요)')} className={`${btn} bg-surface-container-highest text-on-surface`}>
                         내리기
                       </button>
+                      {!item.imageUrl.startsWith('/samples/') && (
+                        <button type="button" disabled={busyId !== null} onClick={() => rebuildCard(item)} className={`${btn} bg-surface-container-highest text-on-surface`}>
+                          공유 이미지 다시 만들기
+                        </button>
+                      )}
+                      {item.hasCard && (
+                        <button
+                          type="button"
+                          // 브라우저에 저장된 예전 카드가 보이지 않도록 열 때마다 주소를 바꾼다
+                          onClick={() => window.open(`/api/images/comics/${item.id}-og.jpg?t=${Date.now()}`, '_blank', 'noopener')}
+                          className={`${btn} bg-surface-container-highest text-on-surface`}
+                        >
+                          공유 이미지 보기
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
